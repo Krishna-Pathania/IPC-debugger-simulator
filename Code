@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>IPC Debugger Simulator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+    header {
+      padding: 16px 24px;
+      background: #020617;
+      border-bottom: 1px solid #1f2937;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+    header span {
+      font-size: 13px;
+      color: #9ca3af;
+    }
+    .container {
+      padding: 16px 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .card {
+      background: #020617;
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid #1f2937;
+      flex: 1;
+      min-width: 260px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h3 {
+      margin: 8px 0;
+      font-size: 15px;
+      color: #9ca3af;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      gap: 6px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #9ca3af;
+    }
+    .pill span.dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #22c55e;
+    }
+    .pill span.dot.off {
+      background: #ef4444;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      border-radius: 999px;
+      border: none;
+      padding: 8px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      background: #1d4ed8;
+      color: white;
+      transition: background 0.15s, transform 0.1s;
+    }
+    button.secondary {
+      background: #111827;
+      color: #e5e7eb;
+      border: 1px solid #374151;
+    }
+    button.danger {
+      background: #b91c1c;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+      transform: none;
+    }
+    button:not(:disabled):active {
+      transform: scale(0.97);
+    }
+    .process-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #e5e7eb;
+    }
+    .badge.small {
+      font-size: 10px;
+      padding: 2px 8px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 4px 6px;
+      text-align: left;
+      border-bottom: 1px solid #111827;
+      white-space: nowrap;
+    }
+    th {
+      font-weight: 600;
+      color: #9ca3af;
+      background: #020617;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .table-container {
+      max-height: 260px;
+      overflow: auto;
+      border-radius: 8px;
+      border: 1px solid #111827;
+      background: #020617;
+      margin-top: 8px;
+    }
+    .metric {
+      font-size: 13px;
+      margin: 2px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .metric span.label {
+      color: #9ca3af;
+    }
+    .metric span.value {
+      font-weight: 600;
+    }
+    .bar-chart {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+    .bar-label {
+      width: 72px;
+      color: #9ca3af;
+    }
+    .bar-track {
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: #020617;
+      border: 1px solid #111827;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+      width: 0%;
+      transition: width 0.2s ease-out;
+    }
+    .bar-value {
+      width: 56px;
+      text-align: right;
+    }
+    .tagline {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+    .alert {
+      font-size: 12px;
+      border-radius: 8px;
+      padding: 6px 8px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      margin-top: 8px;
+    }
+    .alert span.label {
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      color: #facc15;
+    }
+    .alert p {
+      margin: 2px 0 0;
+      font-size: 12px;
+    }
+    .timeline {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      margin-right: 4px;
+      background: #22c55e;
+    }
+    .status-dot.off {
+      background: #4b5563;
+    }
+    .legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 8px;
+    }
+    .legend span.swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 4px;
+      background: #22c55e;
+    }
+    .legend span.swatch.queue {
+      background: #0ea5e9;
+    }
+    .legend span.swatch.deadlock {
+      background: #ef4444;
+    }
+    code {
+      font-size: 11px;
+      background: #020617;
+      padding: 2px 4px;
+      border-radius: 4px;
+      border: 1px solid #1f2937;
+    }
+    .code-block {
+      background: #020617;
+      border-radius: 8px;
+      border: 1px solid #111827;
+      padding: 8px 10px;
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 11px;
+      overflow-x: auto;
+      margin-top: 4px;
+      line-height: 1.4;
+      white-space: pre;
+    }
+    .time-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .time-box {
+      border-radius: 8px;
+      border: 1px solid #111827;
+      padding: 8px;
+      background: #020617;
+    }
+    .time-title {
+      font-size: 11px;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+    }
+    .time-main {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .time-sub {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+    .time-bar-track {
+      margin-top: 6px;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #020617;
+      border: 1px solid #111827;
+      overflow: hidden;
+    }
+    .time-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+      transition: width 0.2s ease-out;
+    }
+    .exp-note {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 6px;
+    }
+    @media (max-width: 768px) {
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>IPC Debugger Simulator</h1>
+    <span>Simulated Collector → Analysis Engine → Dashboard (Programs A / B / C)</span>
+  </div>
+  <div class="controls">
+    <button id="startBtn">▶ Start Simulation</button>
+    <button id="pauseBtn" class="secondary" disabled>⏸ Pause</button>
+    <button id="resetBtn" class="danger" disabled>⟲ Reset</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Top row: architecture & statuses -->
+  <div class="row">
+    <div class="card" style="max-width: 360px;">
+      <h2>System Architecture</h2>
+      <p class="tagline">
+        Multi-process system: Programs send IPC messages, the debugger watches their
+        system calls, and the analysis engine finds the bottleneck automatically.
+      </p>
+      <div class="grid-2">
+        <div>
+          <h3>Programs (Targets)</h3>
+          <div class="process-badges">
+            <span class="badge">Program A – Fast Data Collector</span>
+            <span class="badge">Program B – CPU-Heavy Processor</span>
+            <span class="badge">Program C – Result Writer</span>
+          </div>
+          <div class="legend">
+            <div><span class="swatch"></span>Latency (slow = red)</div>
+            <div><span class="swatch queue"></span>Queue pressure (concept)</div>
+            <div><span class="swatch deadlock"></span>Potential deadlock</div>
+          </div>
+        </div>
+        <div>
+          <h3>Debugger Pipeline</h3>
+          <div class="metric">
+            <span class="label">Collector (ptrace / syscalls)</span>
+            <span class="value">
+              <span class="status-dot" id="collectorDot"></span>
+              <span id="collectorStatus">Idle</span>
+            </span>
+          </div>
+          <div class="metric">
+            <span class="label">Analysis Engine</span>
+            <span class="value">
+              <span class="status-dot" id="analyzerDot"></span>
+              <span id="analyzerStatus">Idle</span>
+            </span>
+          </div>
+          <div class="metric">
+            <span class="label">Dashboard</span>
+            <span class="value">
+              <span class="status-dot" id="dashDot"></span>
+              <span id="dashStatus">Idle</span>
+            </span>
+          </div>
+          <p class="timeline" id="timelineText">
+            Click <code>Start Simulation</code> to attach the debugger to Programs A, B, and C.
+          </p>
+        </div>
+      </div>
+      <div class="alert" id="alertBox" style="display:none;">
+        <span class="label" id="alertLabel">ALERT</span>
+        <p id="alertText"></p>
+      </div>
+    </div>
+
+    <!-- Metrics / dashboard -->
+    <div class="card">
+      <h2>Dashboard – Live Metrics</h2>
+      <div class="grid-2">
+        <div>
+          <h3>System Overview</h3>
+          <div class="metric">
+            <span class="label">Events captured</span>
+            <span class="value" id="metricEvents">0</span>
+          </div>
+          <div class="metric">
+            <span class="label">Observation time</span>
+            <span class="value" id="metricDuration">0.0 s</span>
+          </div>
+          <div class="metric">
+            <span class="label">Throughput</span>
+            <span class="value" id="metricThroughput">0.0 events/s</span>
+          </div>
+          <div class="metric">
+            <span class="label">Current bottleneck</span>
+            <span class="value" id="metricBottleneck">–</span>
+          </div>
+          <p class="tagline">
+            Throughput is computed from the number of IPC events generated since the
+            collector attached to the programs.
+          </p>
+        </div>
+        <div>
+          <h3>Latency per Program (ms)</h3>
+          <div class="bar-chart" id="latencyChart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Second row: event log + per-process stats -->
+  <div class="row">
+    <div class="card">
+      <h2>Event Log (Debugger View)</h2>
+      <p class="tagline">
+        Each row represents a syscall-like IPC event intercepted by the collector and
+        sent to the analysis engine. In a real system this would come from
+        <code>ptrace()</code> / <code>strace</code>-style tools.
+      </p>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Time</th>
+              <th>Src</th>
+              <th>Dst</th>
+              <th>IPC Type</th>
+              <th>Size (bytes)</th>
+              <th>Latency (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="eventTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="max-width: 420px;">
+      <h2>Per-Process Analysis</h2>
+      <h3>Latency & Throughput</h3>
+      <div class="table-container" style="max-height: 220px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Program</th>
+              <th>Sent</th>
+              <th>Received</th>
+              <th>Avg Latency (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="processTableBody"></tbody>
+        </table>
+      </div>
+      <p class="tagline">
+        The analyzer continuously recalculates statistics from the captured events,
+        similar to what our IPC debugging tool would do on real syscall traces.
+      </p>
+    </div>
+  </div>
+
+  <!-- Third row: explanation + time saving -->
+  <div class="row">
+    <div class="card">
+      <h2>How This Debugger Works (Explanation)</h2>
+      <h3>Simulated Debugging Commands</h3>
+      <p class="tagline">
+        In a real Linux environment, our tool would wrap or automate commands like:
+      </p>
+      <div class="code-block">
+$ ptrace(PTRACE_SEIZE, &lt;pid&gt;)        // attach to running process
+$ strace -p &lt;pid&gt; -f -tt -T           // trace IPC-related syscalls
+$ ipcs                                  // inspect System V IPC objects
+$ ipcrm &lt;id&gt;                           // remove problematic IPC objects
+
+// Typical syscalls we would observe:
+read(), write(), sendmsg(), recvmsg()
+shmget(), shmat(), shmdt(), semop()
+msgsnd(), msgrcv()
+      </div>
+      <p class="exp-note" id="expPhaseText">
+        Press <b>Start Simulation</b> – the collector pretends to run these commands
+        and turns low-level syscalls into high-level events in the dashboard.
+      </p>
+      <p class="tagline">
+        You can explain in your presentation:<br>
+        “We are simulating how <code>ptrace</code> and <code>strace</code> would capture
+        IPC calls, then converting them into structured events shown in this dashboard.”
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Where We Save Time</h2>
+      <p class="tagline">
+        Manual debugging (reading logs, adding <code>printf</code>, re-running) takes
+        about <b>4 hours</b>. With this automated IPC debugger the same root cause can
+        be found in around <b>20 minutes</b>. :contentReference[oaicite:1]{index=1}
+      </p>
+
+      <div class="time-grid">
+        <div class="time-box">
+          <div class="time-title">Manual Debugging</div>
+          <div class="time-main">4 hours</div>
+          <div class="time-sub">Guessing which process is slow, adding logs, re-running…</div>
+        </div>
+        <div class="time-box">
+          <div class="time-title">With IPC Debugger</div>
+          <div class="time-main">20 minutes</div>
+          <div class="time-sub">Collector + Analyzer + Dashboard show bottleneck directly.</div>
+        </div>
+        <div class="time-box">
+          <div class="time-title">Time Already Saved</div>
+          <div class="time-main">
+            <span id="timeSavedValue">0</span> min
+          </div>
+          <div class="time-sub">
+            ≈ <span id="timeSavedPercent">0%</span> of maximum saving (220 min).
+          </div>
+        </div>
+      </div>
+
+      <div class="time-bar-track">
+        <div class="time-bar-fill" id="sessionProgressBar"></div>
+      </div>
+      <p class="exp-note">
+        As the simulation runs and more events are captured, the bar fills up and the
+        “Time Already Saved” value increases – representing how automation replaces
+        hours of manual work.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- Simulation configuration ---
+  const processes = ["Program A", "Program B", "Program C"];
+  const ipcTypes  = ["PIPE", "MSG_QUEUE", "SHM"];
+  const maxEventsInTable = 200;
+
+  // Time saving model (from your slide: 4 hours vs 20 minutes)
+  const TOTAL_MANUAL_MIN = 240;   // 4 hours
+  const AUTOMATED_MIN    = 20;    // 20 minutes
+  const MAX_SAVED_MIN    = TOTAL_MANUAL_MIN - AUTOMATED_MIN; // 220 min
+
+  let running = false;
+  let events = [];
+  let startTime = null;
+  let lastEventId = 0;
+  let timerId = null;
+
+  const startBtn = document.getElementById("startBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const resetBtn = document.getElementById("resetBtn");
+
+  const collectorDot    = document.getElementById("collectorDot");
+  const analyzerDot     = document.getElementById("analyzerDot");
+  const dashDot         = document.getElementById("dashDot");
+  const collectorStatus = document.getElementById("collectorStatus");
+  const analyzerStatus  = document.getElementById("analyzerStatus");
+  const dashStatus      = document.getElementById("dashStatus");
+  const timelineText    = document.getElementById("timelineText");
+
+  const metricEvents     = document.getElementById("metricEvents");
+  const metricDuration   = document.getElementById("metricDuration");
+  const metricThroughput = document.getElementById("metricThroughput");
+  const metricBottleneck = document.getElementById("metricBottleneck");
+  const latencyChart     = document.getElementById("latencyChart");
+  const eventTableBody   = document.getElementById("eventTableBody");
+  const processTableBody = document.getElementById("processTableBody");
+
+  const alertBox   = document.getElementById("alertBox");
+  const alertLabel = document.getElementById("alertLabel");
+  const alertText  = document.getElementById("alertText");
+
+  const timeSavedValue    = document.getElementById("timeSavedValue");
+  const timeSavedPercent  = document.getElementById("timeSavedPercent");
+  const sessionProgressBar = document.getElementById("sessionProgressBar");
+  const expPhaseText      = document.getElementById("expPhaseText");
+
+  // --- Helpers ---
+  function randChoice(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function randRange(min, max) {
+    return Math.random() * (max - min) + min;
+  }
+
+  function formatTime(ts) {
+    const d = new Date(ts * 1000);
+    return d.toLocaleTimeString();
+  }
+
+  function setStatus(active) {
+    if (active) {
+      collectorDot.classList.remove("off");
+      analyzerDot.classList.remove("off");
+      dashDot.classList.remove("off");
+      collectorStatus.textContent = "Attached";
+      analyzerStatus.textContent  = "Analyzing";
+      dashStatus.textContent      = "Streaming";
+      timelineText.textContent    =
+        "Debugger attached. Collecting IPC events and updating analysis in real time.";
+    } else {
+      collectorDot.classList.add("off");
+      analyzerDot.classList.add("off");
+      dashDot.classList.add("off");
+      collectorStatus.textContent = "Idle";
+      analyzerStatus.textContent  = "Idle";
+      dashStatus.textContent      = "Idle";
+      timelineText.textContent    =
+        "Simulation paused. Press Start to continue or Reset to clear traces.";
+    }
+  }
+
+  function showAlert(type, message) {
+    alertBox.style.display = "block";
+    if (type === "warning") {
+      alertLabel.textContent = "Bottleneck Detected";
+    } else if (type === "deadlock") {
+      alertLabel.textContent = "Potential Deadlock";
+    } else {
+      alertLabel.textContent = "INFO";
+    }
+    alertText.textContent = message;
+  }
+
+  function clearAlert() {
+    alertBox.style.display = "none";
+  }
+
+  // --- Event generation (simulated syscalls) ---
+  function generateEvent() {
+    const now = Date.now() / 1000;
+
+    let src = randChoice(processes);
+    let dst = randChoice(processes);
+    while (dst === src) {
+      dst = randChoice(processes);
+    }
+
+    const ipc = randChoice(ipcTypes);
+
+    // Base latency in ms
+    let baseLatency;
+    if (ipc === "PIPE") baseLatency = randRange(1, 8);
+    else if (ipc === "MSG_QUEUE") baseLatency = randRange(3, 16);
+    else baseLatency = randRange(0.5, 6); // SHM
+
+    // Introduce occasional slowdowns to simulate bottlenecks
+    const slowdownChance = Math.random();
+    if (slowdownChance > 0.97) {
+      baseLatency *= randRange(5, 15); // big spike
+    }
+
+    const event = {
+      id: ++lastEventId,
+      timestamp: now,
+      src,
+      dst,
+      ipc,
+      size: Math.round(randRange(64, 4096)),
+      latency: parseFloat(baseLatency.toFixed(2))
+    };
+
+    events.push(event);
+    if (events.length > 2000) {
+      events.shift(); // keep memory bounded
+    }
+
+    appendEventRow(event);
+    recomputeMetrics();
+  }
+
+  function eventLoop() {
+    if (!running) return;
+    generateEvent();
+    const interval = randRange(120, 420); // ms between events
+    timerId = setTimeout(eventLoop, interval);
+  }
+
+  // --- UI updates ---
+  function appendEventRow(event) {
+    // limit rows
+    while (eventTableBody.rows.length >= maxEventsInTable) {
+      eventTableBody.deleteRow(0);
+    }
+    const row = eventTableBody.insertRow(-1);
+    row.insertCell(0).textContent = event.id;
+    row.insertCell(1).textContent = formatTime(event.timestamp);
+    row.insertCell(2).textContent = event.src;
+    row.insertCell(3).textContent = event.dst;
+    row.insertCell(4).textContent = event.ipc;
+    row.insertCell(5).textContent = event.size;
+    row.insertCell(6).textContent = event.latency.toFixed(2);
+  }
+
+  function recomputeMetrics() {
+    const count = events.length;
+    metricEvents.textContent = count;
+
+    if (!startTime || count === 0) {
+      metricDuration.textContent   = "0.0 s";
+      metricThroughput.textContent = "0.0 events/s";
+      metricBottleneck.textContent = "–";
+      processTableBody.innerHTML   = "";
+      latencyChart.innerHTML       = "";
+      clearAlert();
+      // reset explanation/time
+      timeSavedValue.textContent = "0";
+      timeSavedPercent.textContent = "0%";
+      sessionProgressBar.style.width = "0%";
+      expPhaseText.textContent =
+        "Press Start Simulation – the collector pretends to run ptrace/strace and turns raw syscalls into these events.";
+      return;
+    }
+
+    const now = Date.now() / 1000;
+    const duration = now - startTime;
+    metricDuration.textContent = duration.toFixed(1) + " s";
+
+    const throughput = count / (duration || 1);
+    metricThroughput.textContent = throughput.toFixed(2) + " events/s";
+
+    // Per-process stats
+    const stats = {};
+    processes.forEach(p => {
+      stats[p] = {sent: 0, recv: 0, latencies: []};
+    });
+
+    events.forEach(ev => {
+      if (stats[ev.src]) {
+        stats[ev.src].sent++;
+        stats[ev.src].latencies.push(ev.latency);
+      }
+      if (stats[ev.dst]) {
+        stats[ev.dst].recv++;
+        stats[ev.dst].latencies.push(ev.latency);
+      }
+    });
+
+    processTableBody.innerHTML = "";
+    let bottleneckProc = null;
+    let bottleneckLatency = 0;
+
+    processes.forEach(p => {
+      const s = stats[p];
+      const avgLatency =
+        s.latencies.length > 0
+          ? s.latencies.reduce((a, b) => a + b, 0) / s.latencies.length
+          : 0;
+      if (avgLatency > bottleneckLatency) {
+        bottleneckLatency = avgLatency;
+        bottleneckProc = p;
+      }
+
+      const row = processTableBody.insertRow(-1);
+      row.insertCell(0).textContent = p;
+      row.insertCell(1).textContent = s.sent;
+      row.insertCell(2).textContent = s.recv;
+      row.insertCell(3).textContent =
+        s.latencies.length > 0 ? avgLatency.toFixed(2) : "–";
+    });
+
+    // Bottleneck + alert
+    if (bottleneckProc && bottleneckLatency > 0) {
+      metricBottleneck.textContent =
+        bottleneckProc + " (" + bottleneckLatency.toFixed(2) + " ms)";
+      if (bottleneckLatency > 40) {
+        showAlert(
+          "warning",
+          bottleneckProc +
+            " shows very high average latency (" +
+            bottleneckLatency.toFixed(1) +
+            " ms). This is your likely performance bottleneck."
+        );
+      } else if (bottleneckLatency > 25) {
+        showAlert(
+          "info",
+          bottleneckProc +
+            " is currently the slowest component, watch its latency trend."
+        );
+      } else {
+        clearAlert();
+      }
+    } else {
+      metricBottleneck.textContent = "–";
+      clearAlert();
+    }
+
+    // Latency bar chart
+    latencyChart.innerHTML = "";
+    const avgValues = processes.map(p => {
+      const s = stats[p];
+      if (!s.latencies.length) return 0;
+      return s.latencies.reduce((a, b) => a + b, 0) / s.latencies.length;
+    });
+    const maxAvg = Math.max(...avgValues, 1);
+
+    processes.forEach((p, idx) => {
+      const avg = avgValues[idx];
+      const row = document.createElement("div");
+      row.className = "bar-row";
+
+      const label = document.createElement("div");
+      label.className = "bar-label";
+      label.textContent = p.replace("Program ", "P");
+
+      const track = document.createElement("div");
+      track.className = "bar-track";
+      const fill = document.createElement("div");
+      fill.className = "bar-fill";
+
+      const widthPct = (avg / maxAvg) * 100;
+      fill.style.width = widthPct.toFixed(1) + "%";
+
+      track.appendChild(fill);
+
+      const value = document.createElement("div");
+      value.className = "bar-value";
+      value.textContent =
+        avg > 0 ? avg.toFixed(1) + " ms" : "–";
+
+      row.appendChild(label);
+      row.appendChild(track);
+      row.appendChild(value);
+      latencyChart.appendChild(row);
+    });
+
+    // Rough "deadlock" simulation: if no events in last 5 seconds but total>0
+    const lastEvent = events[events.length - 1];
+    if (lastEvent) {
+      const nowTs = Date.now() / 1000;
+      if (nowTs - lastEvent.timestamp > 5 && count > 0 && running) {
+        showAlert(
+          "deadlock",
+          "System appears stuck (no IPC events in > 5 seconds). " +
+            "This is how a real debugger might flag a potential deadlock."
+        );
+      }
+    }
+
+    // --- Explanation + Time-saving visualization ---
+    // Map number of captured events to "how complete" the debugging session is.
+    const progress = Math.min(events.length / 300, 1); // 300 events ≈ full session
+    const savedMinutes = Math.round(MAX_SAVED_MIN * progress);
+    const savedPercent = Math.round((savedMinutes / MAX_SAVED_MIN) * 100);
+
+    timeSavedValue.textContent = savedMinutes.toString();
+    timeSavedPercent.textContent = savedPercent + "%";
+    sessionProgressBar.style.width = (progress * 100).toFixed(1) + "%";
+
+    let explanationMsg = "";
+    if (events.length < 30) {
+      explanationMsg =
+        "Phase 1: The collector has just attached (simulating ptrace/strace). " +
+        "We are discovering how Programs A, B, and C talk to each other.";
+    } else if (events.length < 120) {
+      explanationMsg =
+        "Phase 2: The analysis engine is calculating average and peak latency per " +
+        "program, just like reading thousands of log lines automatically.";
+    } else if (events.length < 240) {
+      explanationMsg =
+        "Phase 3: The dashboard clearly shows which program is the bottleneck. " +
+        "At this point, our tool has already replaced a large part of manual debugging time.";
+    } else {
+      explanationMsg =
+        "Phase 4: Full picture captured. In a real system this level of detail would " +
+        "take ~4 hours manually, but the automated debugger reduces it to ~20 minutes.";
+    }
+    expPhaseText.textContent = explanationMsg;
+  }
+
+  // --- Button handlers ---
+  startBtn.addEventListener("click", () => {
+    if (running) return;
+    running = true;
+    clearAlert();
+    if (!startTime) {
+      startTime = Date.now() / 1000;
+    }
+    setStatus(true);
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    resetBtn.disabled = false;
+    eventLoop();
+  });
+
+  pauseBtn.addEventListener("click", () => {
+    if (!running) return;
+    running = false;
+    clearTimeout(timerId);
+    setStatus(false);
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+  });
+
+  resetBtn.addEventListener("click", () => {
+    running = false;
+    clearTimeout(timerId);
+    events = [];
+    lastEventId = 0;
+    startTime = null;
+    eventTableBody.innerHTML = "";
+    processTableBody.innerHTML = "";
+    latencyChart.innerHTML = "";
+    metricEvents.textContent = "0";
+    metricDuration.textContent = "0.0 s";
+    metricThroughput.textContent = "0.0 events/s";
+    metricBottleneck.textContent = "–";
+    clearAlert();
+    setStatus(false);
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    resetBtn.disabled = true;
+    timelineText.textContent =
+      "Traces cleared. Press Start to begin a new debugging session.";
+    timeSavedValue.textContent = "0";
+    timeSavedPercent.textContent = "0%";
+    sessionProgressBar.style.width = "0%";
+    expPhaseText.textContent =
+      "Press Start Simulation – the collector pretends to run ptrace/strace and turns raw syscalls into these events.";
+  });
+
+  // Initial state
+  setStatus(false);
+</script>
+</body>
+</html>
